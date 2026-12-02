@@ -128,6 +128,11 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
         cantidadTomada.truncateToDouble() == cantidadTomada ? 0 : 2,
       ),
     );
+    final kilosCtrl = TextEditingController(
+      text: hist.cantidadKilos != null && hist.cantidadKilos! > 0
+          ? (hist.cantidadKilos! % 1 == 0 ? hist.cantidadKilos!.toInt().toString() : hist.cantidadKilos!.toString())
+          : '',
+    );
     final ubicacionCtrl = TextEditingController(text: hist.ubicacion ?? '');
     final obsCtrl = TextEditingController(text: initialObs);
     bool isSaving = false;
@@ -226,6 +231,34 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                         ),
                       ),
                     ),
+                    if (widget.item.hasPresentacion) ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Cantidad en Kilogramos (Kilos de esta toma):',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E293B)),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: kilosCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                        decoration: InputDecoration(
+                          hintText: 'Ej. 12.50, 0',
+                          suffixText: 'kg',
+                          suffixStyle: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F766E)),
+                          prefixIcon: const Icon(Icons.fitness_center_rounded, color: Color(0xFF0F766E), size: 18),
+                          filled: true,
+                          fillColor: const Color(0xFFF0FDFA),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
 
                     // Input: Ubicación
@@ -281,13 +314,19 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                           });
 
                           try {
+                            final payload = <String, dynamic>{
+                              'cantidad_contada': count,
+                              'ubicacion': ubicacionCtrl.text.trim(),
+                              'observacion': obsCtrl.text.trim(),
+                            };
+                            if (widget.item.hasPresentacion) {
+                              final kVal = double.tryParse(kilosCtrl.text.trim());
+                              payload['cantidad_kilos'] = kVal ?? 0.0;
+                            }
+
                             final res = await ApiClient.put(
                               ApiEndpoints.modificarHistorial(hist.id),
-                              {
-                                'cantidad_contada': count,
-                                'ubicacion': ubicacionCtrl.text.trim(),
-                                'observacion': obsCtrl.text.trim(),
-                              },
+                              payload,
                             );
 
                             if (dialogCtx.mounted) {
@@ -563,6 +602,24 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                         ],
                       ),
                     ),
+
+                    if (hist.cantidadKilos != null && hist.cantidadKilos! > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0FDFA),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: const Color(0xFF99F6E4)),
+                        ),
+                        child: Text(
+                          '+ ${hist.cantidadKilos! % 1 == 0 ? hist.cantidadKilos!.toInt() : hist.cantidadKilos!.toStringAsFixed(2)} kg',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFF0F766E),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
 
                     // Stock Sistema (Exclusivo si tiene permiso)
                     if (puedeVerStock && hist.stockSistemaMomento != null)

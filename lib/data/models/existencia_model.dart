@@ -14,6 +14,7 @@ class ExistenciaModel {
   final String? ubicacion;
   final double stockSistema;
   final double cantidadContada;
+  final double? cantidadKilos;
   final double? totalKilos;
   final double diferencia;
   final double valorTotalDiferencia;
@@ -42,6 +43,7 @@ class ExistenciaModel {
     this.ubicacion,
     required this.stockSistema,
     required this.cantidadContada,
+    this.cantidadKilos,
     this.totalKilos,
     required this.diferencia,
     required this.valorTotalDiferencia,
@@ -65,6 +67,7 @@ class ExistenciaModel {
   String get cleanSerie => serie?.trim() ?? '';
 
   bool get hasPresentacion => presentacion != null && presentacion! > 0;
+  bool get hasCantidadKilos => cantidadKilos != null && cantidadKilos! > 0;
   bool get hasTotalKilos => totalKilos != null && totalKilos! > 0;
 
   factory ExistenciaModel.fromJson(Map<String, dynamic> json) {
@@ -111,6 +114,7 @@ class ExistenciaModel {
       ubicacion: json['ubicacion']?.toString(),
       stockSistema: parseDouble(json['stock_sistema']),
       cantidadContada: parseDouble(json['cantidad_contada']),
+      cantidadKilos: parseOptionalDouble(json['cantidad_kilos']),
       totalKilos: parseOptionalDouble(json['total_kilos']),
       diferencia: parseDouble(json['diferencia']),
       valorTotalDiferencia: parseDouble(json['valor_total_diferencia']),
@@ -133,6 +137,9 @@ class ExistenciaHistorialModel {
   final double? stockSistemaMomento;
   final double cantidadContadaAnterior;
   final double cantidadContadaNueva;
+  final double? cantidadKilos;
+  final double? presentacion;
+  final double? totalKilos;
   final double? diferenciaMomento;
   final String? condicionAnterior;
   final String? condicionNueva;
@@ -150,6 +157,9 @@ class ExistenciaHistorialModel {
     this.stockSistemaMomento,
     required this.cantidadContadaAnterior,
     required this.cantidadContadaNueva,
+    this.cantidadKilos,
+    this.presentacion,
+    this.totalKilos,
     this.diferenciaMomento,
     this.condicionAnterior,
     this.condicionNueva,
@@ -192,6 +202,9 @@ class ExistenciaHistorialModel {
       stockSistemaMomento: parseOptionalDouble(json['stock_sistema_momento']),
       cantidadContadaAnterior: parseDouble(json['cantidad_contada_anterior']),
       cantidadContadaNueva: parseDouble(json['cantidad_contada_nueva']),
+      cantidadKilos: parseOptionalDouble(json['cantidad_kilos']),
+      presentacion: parseOptionalDouble(json['presentacion']),
+      totalKilos: parseOptionalDouble(json['total_kilos']),
       diferenciaMomento: parseOptionalDouble(json['diferencia_momento']),
       condicionAnterior: json['condicion_anterior']?.toString(),
       condicionNueva: json['condicion_nueva']?.toString(),

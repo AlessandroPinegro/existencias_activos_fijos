@@ -15,6 +15,7 @@ class ConteoModalWidget {
     required VoidCallback onOpenHistorial,
   }) {
     final countCtrl = TextEditingController();
+    final kilosCtrl = TextEditingController();
     final ubicacionCtrl = TextEditingController();
     final obsCtrl = TextEditingController(text: item.observacion ?? '');
     final presentacionCtrl = TextEditingController(
@@ -463,7 +464,7 @@ class ConteoModalWidget {
                     ),
                     const SizedBox(height: 14),
 
-                    // Input: Presentación en Kilos y Cálculo (Sólo si el producto tiene presentación configurada)
+                    // Input: Presentación en Kilos y Cantidad en Kilogramos (Sólo si el producto tiene presentación configurada)
                     if (item.hasPresentacion) ...[
                       TextField(
                         controller: presentacionCtrl,
@@ -492,12 +493,53 @@ class ConteoModalWidget {
                       ),
                       const SizedBox(height: 10),
 
-                      // Tarjeta de Cálculo en Vivo (si se ha ingresado presentación)
+                      // Input Adicional: Cantidad en Kilogramos
+                      TextField(
+                        controller: kilosCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'Cantidad en Kilogramos (Kilos contados/adicionales)',
+                          labelStyle: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+                          hintText: 'Ej. 12.50, 5.0, 0',
+                          hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.fitness_center_rounded, color: Color(0xFF0F766E), size: 20),
+                          suffixText: 'kg',
+                          suffixStyle: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0F766E)),
+                          filled: true,
+                          fillColor: const Color(0xFFF0FDFA),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFF99F6E4)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(color: Color(0xFF0F766E), width: 1.5),
+                          ),
+                        ),
+                        onChanged: (_) => setModalState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+
+                      // Tarjeta de Cálculo en Vivo (si se ha ingresado presentación o kilos)
                       Builder(builder: (_) {
-                        final presVal = double.tryParse(presentacionCtrl.text.trim());
+                        final presVal = double.tryParse(presentacionCtrl.text.trim()) ?? (item.presentacion ?? 0);
                         final countVal = double.tryParse(countCtrl.text.trim()) ?? 0;
-                        if (presVal != null && presVal > 0) {
-                          final totalCalculado = countVal * presVal;
+                        final kilosVal = double.tryParse(kilosCtrl.text.trim()) ?? 0;
+
+                        final baseKilos = countVal * presVal;
+                        final totalCalculado = baseKilos + kilosVal;
+
+                        if (presVal > 0 || kilosVal > 0) {
+                          String formulaText = '';
+                          if (countVal > 0 && kilosVal > 0) {
+                            formulaText = '${countVal.toStringAsFixed(countVal % 1 == 0 ? 0 : 2)} ${item.unidadMedida} × ${presVal.toStringAsFixed(presVal % 1 == 0 ? 0 : 2)} kg (${baseKilos.toStringAsFixed(2)} kg) + ${kilosVal.toStringAsFixed(2)} kg';
+                          } else if (countVal > 0) {
+                            formulaText = '${countVal.toStringAsFixed(countVal % 1 == 0 ? 0 : 2)} ${item.unidadMedida} × ${presVal.toStringAsFixed(presVal % 1 == 0 ? 0 : 2)} kg';
+                          } else {
+                            formulaText = '${kilosVal.toStringAsFixed(2)} Kilogramos registrados';
+                          }
+
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -526,7 +568,7 @@ class ConteoModalWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '${countVal.toStringAsFixed(countVal % 1 == 0 ? 0 : 2)} ${item.unidadMedida} × ${presVal.toStringAsFixed(presVal % 1 == 0 ? 0 : 2)} kg',
+                                        formulaText,
                                         style: const TextStyle(
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.w600,
@@ -718,14 +760,21 @@ class ConteoModalWidget {
 
                               try {
                                 final presVal = item.hasPresentacion ? double.tryParse(presentacionCtrl.text.trim()) : null;
+                                final kilosVal = item.hasPresentacion ? double.tryParse(kilosCtrl.text.trim()) : null;
                                 final payload = <String, dynamic>{
                                   'cantidad_contada': count,
                                   'ubicacion': ubicacionCtrl.text.trim(),
                                   'observacion': obsCtrl.text.trim(),
                                 };
+                                if (kilosVal != null && kilosVal > 0) {
+                                  payload['cantidad_kilos'] = kilosVal;
+                                }
                                 if (presVal != null && presVal > 0) {
                                   payload['presentacion'] = presVal;
-                                  payload['total_kilos'] = count * presVal;
+                                  final baseKilos = count * presVal;
+                                  payload['total_kilos'] = baseKilos + (kilosVal ?? 0);
+                                } else if (kilosVal != null && kilosVal > 0) {
+                                  payload['total_kilos'] = kilosVal;
                                 }
 
                                 await ApiClient.put(
