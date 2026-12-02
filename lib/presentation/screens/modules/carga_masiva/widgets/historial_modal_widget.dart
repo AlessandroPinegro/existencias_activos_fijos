@@ -47,6 +47,7 @@ class _HistorialModalContent extends StatefulWidget {
 class _HistorialModalContentState extends State<_HistorialModalContent> {
   late Future<dynamic> _historialFuture;
   late double _totalContado;
+  late double _cantidadKilosTotal;
   bool _puedeVerStock = false;
   UserModel? _user;
 
@@ -55,6 +56,7 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
     super.initState();
     _user = widget.currentUser;
     _totalContado = widget.item.cantidadContada;
+    _cantidadKilosTotal = widget.item.cantidadKilos ?? 0.0;
     if (_user == null) {
       SecureStorageService.getUserData().then((str) {
         if (str != null && mounted) {
@@ -839,13 +841,37 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                             ),
                           ),
                           const SizedBox(height: 1),
-                          Text(
-                            '${_totalContado.toStringAsFixed(_totalContado.truncateToDouble() == _totalContado ? 0 : 2)} ${widget.item.unidadMedida}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF0F172A),
-                            ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${_totalContado.toStringAsFixed(_totalContado.truncateToDouble() == _totalContado ? 0 : 2)} ${widget.item.unidadMedida}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF0F172A),
+                                ),
+                              ),
+                              if (_cantidadKilosTotal > 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF0FDFA),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFF99F6E4)),
+                                  ),
+                                  child: Text(
+                                    '+ ${_cantidadKilosTotal % 1 == 0 ? _cantidadKilosTotal.toInt() : _cantidadKilosTotal.toStringAsFixed(2)} kg',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F766E),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ),
@@ -937,33 +963,42 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: (_totalContado - widget.item.stockSistema) > 0
-                              ? const Color(0xFFDBEAFE)
-                              : ((_totalContado - widget.item.stockSistema) < 0
-                                  ? const Color(0xFFFEE2E2)
-                                  : const Color(0xFFDCFCE7)),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          (_totalContado - widget.item.stockSistema) > 0
-                              ? 'Dif: +${(_totalContado - widget.item.stockSistema).toStringAsFixed(1)} ${widget.item.unidadMedida}'
-                              : ((_totalContado - widget.item.stockSistema) < 0
-                                  ? 'Dif: ${(_totalContado - widget.item.stockSistema).toStringAsFixed(1)} ${widget.item.unidadMedida}'
-                                  : 'Conciliado (0)'),
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: (_totalContado - widget.item.stockSistema) > 0
-                                ? const Color(0xFF1D4ED8)
-                                : ((_totalContado - widget.item.stockSistema) < 0
-                                    ? const Color(0xFFB91C1C)
-                                    : const Color(0xFF15803D)),
+                      Builder(builder: (_) {
+                        final double equivPorKilos = (widget.item.hasPresentacion && _cantidadKilosTotal > 0)
+                            ? (_cantidadKilosTotal / widget.item.presentacion!)
+                            : 0.0;
+                        final double difRaw = (_totalContado + equivPorKilos) - widget.item.stockSistema;
+                        final double difClean = difRaw.abs() < 0.00001 ? 0.0 : difRaw;
+                        final String difText = difClean > 0
+                            ? 'Dif: +${_formatCantidad(difClean)} ${widget.item.unidadMedida}'
+                            : (difClean < 0
+                                ? 'Dif: ${_formatCantidad(difClean)} ${widget.item.unidadMedida}'
+                                : 'Conciliado (0)');
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: difClean > 0
+                                ? const Color(0xFFDBEAFE)
+                                : (difClean < 0
+                                    ? const Color(0xFFFEE2E2)
+                                    : const Color(0xFFDCFCE7)),
+                            borderRadius: BorderRadius.circular(6),
                           ),
-                        ),
-                      ),
+                          child: Text(
+                            difText,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: difClean > 0
+                                  ? const Color(0xFF1D4ED8)
+                                  : (difClean < 0
+                                      ? const Color(0xFFB91C1C)
+                                      : const Color(0xFF15803D)),
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 ],
@@ -1061,11 +1096,18 @@ class _HistorialModalContentState extends State<_HistorialModalContent> {
                     .map((json) => ExistenciaHistorialModel.fromJson(json))
                     .toList();
 
-                if (items.isNotEmpty && _totalContado != items.first.cantidadContadaNueva) {
+                final double kilosSum = items.fold<double>(
+                  0.0,
+                  (sum, h) => sum + (h.cantidadKilos ?? 0.0),
+                );
+                if (items.isNotEmpty &&
+                    (_totalContado != items.first.cantidadContadaNueva ||
+                     (_cantidadKilosTotal - kilosSum).abs() > 0.0001)) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) {
                       setState(() {
                         _totalContado = items.first.cantidadContadaNueva;
+                        _cantidadKilosTotal = kilosSum;
                       });
                     }
                   });

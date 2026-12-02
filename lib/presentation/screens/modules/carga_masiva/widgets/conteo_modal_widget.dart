@@ -529,6 +529,8 @@ class ConteoModalWidget {
 
                         final baseKilos = countVal * presVal;
                         final totalCalculado = baseKilos + kilosVal;
+                        final unidadesPorKilos = (presVal > 0 && kilosVal > 0) ? (kilosVal / presVal) : 0.0;
+                        final unidadesEquiv = countVal + unidadesPorKilos;
 
                         if (presVal > 0 || kilosVal > 0) {
                           String formulaText = '';
@@ -584,6 +586,17 @@ class ConteoModalWidget {
                                           color: Color(0xFF047857),
                                         ),
                                       ),
+                                      if (kilosVal > 0 && presVal > 0) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Equivalente total: ${unidadesEquiv.toStringAsFixed(unidadesEquiv % 1 == 0 ? 0 : 4)} ${item.unidadMedida} (+${unidadesPorKilos.toStringAsFixed(4)} por kilos)',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF0F766E),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
